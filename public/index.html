@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D 流体动力学模拟工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #fff;
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+        
+        .sidebar {
+            width: 320px;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            overflow-y: auto;
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .header {
+            padding: 15px 30px;
+            background: rgba(0, 0, 0, 0.2);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            background: linear-gradient(90deg, #00d2ff, #3a7bd5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .canvas-container {
+            flex: 1;
+            position: relative;
+        }
+        
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        
+        .section {
+            margin-bottom: 25px;
+        }
+        
+        .section-title {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #00d2ff;
+            margin-bottom: 15px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(0, 210, 255, 0.3);
+        }
+        
+        .param-group {
+            margin-bottom: 15px;
+        }
+        
+        .param-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: #aaa;
+        }
+        
+        .param-value {
+            color: #00d2ff;
+            font-weight: bold;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            -webkit-appearance: none;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            outline: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+            border-radius: 50%;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+            margin-bottom: 10px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+            color: #fff;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 210, 255, 0.4);
+        }
+        
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a5a);
+            color: #fff;
+        }
+        
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(255, 107, 107, 0.4);
+        }
+        
+        .config-list {
+            max-height: 200px;
+            overflow-y: auto;
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.2);
+        }
+        
+        .config-item {
+            padding: 10px 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .config-item:hover {
+            background: rgba(0, 210, 255, 0.1);
+        }
+        
+        .config-item:last-child {
+            border-bottom: none;
+        }
+        
+        .config-info {
+            flex: 1;
+        }
+        
+        .config-name {
+            font-weight: 600;
+            font-size: 13px;
+        }
+        
+        .config-date {
+            font-size: 11px;
+            color: #888;
+        }
+        
+        .config-actions {
+            display: flex;
+            gap: 5px;
+        }
+        
+        .icon-btn {
+            width: 28px;
+            height: 28px;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        
+        .icon-btn.load {
+            background: rgba(0, 210, 255, 0.2);
+            color: #00d2ff;
+        }
+        
+        .icon-btn.delete {
+            background: rgba(255, 107, 107, 0.2);
+            color: #ff6b6b;
+        }
+        
+        .icon-btn:hover {
+            transform: scale(1.1);
+        }
+        
+        .status-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 12px;
+            display: flex;
+            gap: 20px;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+        
+        .status-dot.connected {
+            background: #4ade80;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-dot.disconnected {
+            background: #ff6b6b;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        
+        input[type="text"] {
+            flex: 1;
+            padding: 10px 15px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.2);
+            color: #fff;
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        
+        input[type="text"]:focus {
+            border-color: #00d2ff;
+        }
+        
+        .hint {
+            font-size: 11px;
+            color: #888;
+            margin-top: 5px;
+            font-style: italic;
+        }
+        
+        .toggle-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .toggle-item {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        
+        .toggle-item input {
+            width: auto;
+        }
+        
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.1);
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 210, 255, 0.3);
+            border-radius: 3px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 210, 255, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="section">
+            <div class="section-title">模拟参数</div>
+            
+            <div class="param-group">
+                <div class="param-label">
+                    <span>粘度</span>
+                    <span class="param-value" id="viscosity-value">0.1</span>
+                </div>
+                <input type="range" id="viscosity" min="0.001" max="1" step="0.001" value="0.1">
+            </div>
+            
+            <div class="param-group">
+                <div class="param-label">
+                    <span>密度</span>
+                    <span class="param-value" id="density-value">1.0</span>
+                </div>
+                <input type="range" id="density" min="0.1" max="5" step="0.1" value="1">
+            </div>
+            
+            <div class="param-group">
+                <div class="param-label">
+                    <span>重力</span>
+                    <span class="param-value" id="gravity-value">-9.8</span>
+                </div>
+                <input type="range" id="gravity" min="-20" max="20" step="0.1" value="-9.8">
+            </div>
+        </div>
+        
+        <div class="section">
+            <div class="section-title">显示选项</div>
+            <div class="toggle-group">
+                <label class="toggle-item">
+                    <input type="checkbox" id="show-particles" checked>
+                    <span>粒子</span>
+                </label>
+                <label class="toggle-item">
+                    <input type="checkbox" id="show-velocity" checked>
+                    <span>速度场</span>
+                </label>
+            </div>
+            <div class="toggle-group">
+                <label class="toggle-item">
+                    <input type="checkbox" id="show-trails" checked>
+                    <span>运动轨迹</span>
+                </label>
+            </div>
+        </div>
+        
+        <div class="section">
+            <div class="section-title">粒子追踪</div>
+            
+            <div class="param-group">
+                <div class="param-label">
+                    <span>轨迹最大时长</span>
+                    <span class="param-value" id="trail-max-age-value">3.0</span>
+                </div>
+                <input type="range" id="trail-max-age" min="0.5" max="10" step="0.1" value="3.0">
+            </div>
+            
+            <div class="param-group">
+                <div class="param-label">
+                    <span>记录间隔</span>
+                    <span class="param-value" id="trail-interval-value">0.05</span>
+                </div>
+                <input type="range" id="trail-interval" min="0.01" max="0.5" step="0.01" value="0.05">
+            </div>
+            
+            <div class="param-group">
+                <div class="param-label">
+                    <span>追踪粒子ID</span>
+                </div>
+                <input type="text" id="selected-particle" value="0" style="width: 100%;">
+            </div>
+            
+            <button class="btn btn-primary" id="apply-trail-btn">应用轨迹参数</button>
+            <button class="btn btn-secondary" id="clear-trails-btn">清除所有轨迹</button>
+        </div>
+        
+        <div class="section">
+            <div class="section-title">控制</div>
+            <button class="btn btn-primary" id="apply-btn">应用参数</button>
+            <button class="btn btn-secondary" id="reset-btn">重置模拟</button>
+            <div class="hint">提示：在视图中点击并拖动可旋转视角，滚轮缩放</div>
+        </div>
+        
+        <div class="section">
+            <div class="section-title">保存配置</div>
+            <div class="input-group">
+                <input type="text" id="scene-name" placeholder="场景名称">
+            </div>
+            <button class="btn btn-primary" id="save-btn">保存当前配置</button>
+        </div>
+        
+        <div class="section">
+            <div class="section-title">已保存配置</div>
+            <div class="config-list" id="config-list">
+                <div class="config-item">
+                    <div class="config-info">
+                        <div class="config-name">加载中...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="main-content">
+        <div class="header">
+            <h1>3D 流体动力学模拟工具 - Navier-Stokes 求解器</h1>
+        </div>
+        <div class="canvas-container">
+            <canvas id="fluid-canvas"></canvas>
+            <div class="status-bar">
+                <div class="status-item">
+                    <div class="status-dot disconnected" id="connection-status"></div>
+                    <span id="connection-text">未连接</span>
+                </div>
+                <div class="status-item">
+                    <span>帧率: <span id="fps">0</span> FPS</span>
+                </div>
+                <div class="status-item">
+                    <span>帧: <span id="frame-num">0</span></span>
+                </div>
+                <div class="status-item">
+                    <span>时间步长: <span id="current-dt">0.00000</span></span>
+                </div>
+                <div class="status-item">
+                    <span>子步数: <span id="substep-count">0</span></span>
+                </div>
+                <div class="status-item">
+                    <span>最大速度: <span id="max-velocity">0.00</span></span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="renderer.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
